@@ -30,13 +30,14 @@ class AttackSimulator:
         self._threads.append(t)
 
     # ---- Escenario 1: Fuerza Bruta SSH -----------------------------------
-    def brute_force(self, intensity: int = 150, duration: float = 6.0):
+    def brute_force(self, intensity: int = 150, duration: float = 6.0, src_ip: str | None = None):
+        attacker = src_ip or ATTACKER_IP
         def job():
             n = max(1, int(intensity))
             interval = duration / n
             for i in range(n):
                 self.emit(SecurityEvent(
-                    src_ip=ATTACKER_IP, dst_ip="10.0.10.10",
+                    src_ip=attacker, dst_ip="10.0.10.10",
                     src_port=random.randint(40000, 60000), dst_port=22,
                     protocol="TCP", event_type=EventType.SSH_LOGIN_FAIL,
                     signature="SSH-BRUTE intento de login fallido",
@@ -46,14 +47,15 @@ class AttackSimulator:
         self._run(job)
 
     # ---- Escenario 2: DoS (SYN / ICMP flood) -----------------------------
-    def dos(self, intensity: int = 300, duration: float = 6.0):
+    def dos(self, intensity: int = 300, duration: float = 6.0, src_ip: str | None = None):
+        attacker = src_ip or ATTACKER_IP
         def job():
             n = max(1, int(intensity))
             interval = duration / n
             for i in range(n):
                 is_syn = random.random() < 0.6
                 self.emit(SecurityEvent(
-                    src_ip=ATTACKER_IP, dst_ip="10.0.10.10",
+                    src_ip=attacker, dst_ip="10.0.10.10",
                     src_port=random.randint(1024, 65535),
                     dst_port=80 if is_syn else 0,
                     protocol="TCP" if is_syn else "ICMP",
