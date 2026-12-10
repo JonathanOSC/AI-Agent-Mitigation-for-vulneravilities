@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agente IA - Respuesta a Incidentes</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Agente Autónomo de IA</h1>
+      <p class="sub">Automatización del ciclo de respuesta ante incidentes de ciberseguridad</p>
+    </div>
+    <div class="status-badges">
+      <span id="badge-engine" class="badge">motor: —</span>
+      <span id="badge-fw" class="badge">firewall: —</span>
+      <span id="badge-agent" class="badge">agente: —</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Panel de ataques -->
+    <section class="card">
+      <h2>Entorno controlado — lanzar escenarios</h2>
+      <p class="hint">Los ataques se generan localmente en tu PC. El agente los detecta en ventanas de 5 s.</p>
+      <div class="attack-grid">
+        <button class="atk brute" data-attack="brute_force">⚔️ Fuerza Bruta SSH</button>
+        <button class="atk dos" data-attack="dos">🌊 DoS (SYN/ICMP)</button>
+        <button class="atk ransom" data-attack="ransomware">🔒 Ransomware</button>
+        <button class="atk benign" data-attack="benign">✅ Tráfico legítimo</button>
+      </div>
+      <div class="row">
+        <button id="btn-restore" class="secondary">♻️ Restaurar honeypot</button>
+        <button id="btn-evaluate" class="secondary">📊 Evaluar (30 episodios)</button>
+      </div>
+    </section>
+
+    <!-- Ciclo del agente -->
+    <section class="card">
+      <h2>Ciclo del agente</h2>
+      <div class="pipeline">
+        <div class="stage" id="st-detect"><span>1</span>Detección</div>
+        <div class="arrow">→</div>
+        <div class="stage" id="st-classify"><span>2</span>Clasificación (ReAct)</div>
+        <div class="arrow">→</div>
+        <div class="stage" id="st-policy"><span>3</span>Validación dual</div>
+        <div class="arrow">→</div>
+        <div class="stage" id="st-action"><span>4</span>Acción</div>
+        <div class="arrow">→</div>
+        <div class="stage" id="st-verify"><span>5</span>Verificación</div>
+      </div>
+    </section>
+
+    <div class="columns">
+      <!-- Incidentes -->
+      <section class="card grow">
+        <h2>Incidentes detectados</h2>
+        <div id="incidents" class="incidents"><p class="empty">Sin incidentes aún. Lanza un ataque.</p></div>
+      </section>
+
+      <!-- Telemetría en vivo -->
+      <section class="card">
+        <h2>Telemetría en vivo</h2>
+        <div id="live" class="live"></div>
+      </section>
+    </div>
+
+    <div class="columns">
+      <!-- Reglas activas -->
+      <section class="card">
+        <h2>Reglas de firewall activas</h2>
+        <div id="rules"><p class="empty">Ninguna regla activa.</p></div>
+      </section>
+
+      <!-- Métricas -->
+      <section class="card grow">
+        <h2>Métricas de evaluación</h2>
+        <div id="metrics"><p class="empty">Ejecuta "Evaluar (30 episodios)" para calcular métricas.</p></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
