@@ -22,6 +22,11 @@ class WindowBuffer:
         self._events: deque[SecurityEvent] = deque()
         self._lock = threading.Lock()
         self._seen: dict[str, float] = {}  # firma -> ultimo visto (dedup)
+        # Instante del ultimo pop_window. La proxima ventana cubre TODO lo
+        # ocurrido desde aqui, no solo los ultimos N segundos: asi una rafaga
+        # (p. ej. ransomware) que sucede al principio del intervalo de sueño
+        # del agente no se pierde por quedar fuera de la ventana.
+        self._last_pop: float = time.time()
 
     def _dedup_key(self, ev: SecurityEvent) -> str:
         # Incluye 'detail' para no colapsar eventos distintos que comparten
@@ -43,13 +48,20 @@ class WindowBuffer:
         return True
 
     def pop_window(self) -> tuple[list[SecurityEvent], float, float]:
-        """Extrae todos los eventos dentro de la ventana mas reciente."""
+        """Extrae y CONSUME todos los eventos acumulados desde el ultimo pop.
+
+        La ventana va desde el pop anterior hasta ahora. Se consumen (se
+        eliminan del buffer) para no procesarlos dos veces y para que ninguna
+        rafaga quede fuera por un desfase temporal con el ciclo del agente.
+        """
         now = time.time()
-        start = now - self.window_seconds
         with self._lock:
-            window = [e for e in self._events if e.timestamp >= start]
-            # conserva solo lo que aun puede pertenecer a futuras ventanas
-            self._events = deque(e for e in self._events if e.timestamp >= start)
+            start = self._last_pop
+            # margen de seguridad: no descartamos nada anterior al inicio por
+            # pequeños desfases de reloj; tomamos todo lo que haya en el buffer.
+            window = list(self._events)
+            self._events.clear()
+            self._last_pop = now
         return window, start, now
 
     def size(self) -> int:
