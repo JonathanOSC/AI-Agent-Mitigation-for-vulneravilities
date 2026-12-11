@@ -6,14 +6,17 @@ que la contencion fue efectiva (verificacion post-mitigacion).
 from __future__ import annotations
 
 from backend.agent.firewall import Firewall
+from backend.agent.notifier import TelegramNotifier
 from backend.core.models import ActionType
 
 
 class ActionModule:
-    def __init__(self, firewall: Firewall):
+    def __init__(self, firewall: Firewall, notifier: TelegramNotifier | None = None):
         self.fw = firewall
+        self.notifier = notifier or TelegramNotifier()
 
-    def execute(self, action: ActionType, src_ip: str, ttl: int, note: str):
+    def execute(self, action: ActionType, src_ip: str, ttl: int, note: str,
+                incident_id: str = "", threat: str = ""):
         """Aplica la regla en el firewall. Devuelve (rule, detalle)."""
         if action == ActionType.NONE:
             return None, "Sin accion de mitigacion."
@@ -27,6 +30,18 @@ class ActionModule:
         # En modo windows, anade el resultado del bloqueo real a nivel de SO.
         if getattr(rule, "os_status", ""):
             detail = f"{detail} [{rule.os_status}]"
+
+        # Notificacion a Telegram (no bloqueante; silenciosa si falla o esta desactivada)
+        try:
+            if self.notifier.enabled:
+                msg = self.notifier.mitigation_message(
+                    action.value, src_ip, int(ttl),
+                    incident_id=incident_id, threat=threat, detail=detail,
+                )
+                self.notifier.notify(msg)
+        except Exception:
+            pass
+
         return rule, detail
 
     def verify(self, action: ActionType, src_ip: str) -> tuple[bool, str]:

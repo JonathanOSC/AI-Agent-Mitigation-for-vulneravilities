@@ -149,6 +149,35 @@ Si no defines estas variables se usan los valores por defecto del paper
 (300 / 180 / 600 s). Un valor invalido o negativo tambien cae al valor por
 defecto. Cambia los numeros y reinicia el servidor para aplicarlos.
 
+### Notificaciones a Telegram
+
+El agente puede avisarte por **Telegram** cada vez que aplica una mitigacion
+(bloqueo de IP, rate-limiting o aislamiento). Se activa solo si defines las
+dos variables en `.env`:
+
+```
+TELEGRAM_BOT_TOKEN=123456:tu_token_de_BotFather
+TELEGRAM_CHAT_ID=987654321
+```
+
+Pasos:
+
+1. En Telegram, habla con **@BotFather**, crea un bot y copia su **token**.
+2. Escribe algo a tu bot (o anadelo a un grupo). Luego abre en el navegador
+   `https://api.telegram.org/bot<TU_TOKEN>/getUpdates` y busca el valor de
+   `"chat":{"id": ...}`: ese numero es tu **chat id**.
+3. Pega ambos en `.env` y reinicia el servidor.
+
+Para comprobar la conexion sin lanzar un ataque:
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/telegram/test
+```
+
+Si Telegram falla o no esta configurado, **la mitigacion sigue funcionando
+igual**: la notificacion es best-effort y nunca bloquea el agente. El token
+nunca se escribe en logs.
+
 ---
 
 ## 6. Estructura del proyecto
@@ -165,6 +194,7 @@ backend/
     llm.py               cliente Gemini opcional
     firewall.py          mitigación reversible (sim / Windows)
     action.py            ejecución + verificación
+    notifier.py          alertas a Telegram (opcional)
     metrics.py           exactitud, F1, MTTC, matriz de confusión
     orchestrator.py      ciclo continuo del agente
   simulator/

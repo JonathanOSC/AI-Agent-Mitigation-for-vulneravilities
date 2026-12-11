@@ -54,10 +54,17 @@ class Settings:
     ttl_brute_force: int = field(default_factory=lambda: _ttl("TTL_BRUTE_FORCE", 300))
     ttl_dos: int = field(default_factory=lambda: _ttl("TTL_DOS", 180))
     ttl_ransomware: int = field(default_factory=lambda: _ttl("TTL_RANSOMWARE", 600))
+    # Notificaciones a Telegram. Se activan solo si hay token y chat id.
+    telegram_bot_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", "").strip())
+    telegram_chat_id: str = field(default_factory=lambda: os.getenv("TELEGRAM_CHAT_ID", "").strip())
 
     @property
     def llm_enabled(self) -> bool:
         return bool(self.gemini_api_key)
+
+    @property
+    def telegram_enabled(self) -> bool:
+        return bool(self.telegram_bot_token and self.telegram_chat_id)
 
     def ensure_dirs(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)

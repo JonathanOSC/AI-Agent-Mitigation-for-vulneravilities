@@ -127,7 +127,10 @@ class Agent:
 
         # 3) Accion de mitigacion
         if approved and action != ActionType.NONE:
-            _, detail = self.action.execute(action, src_ip, ttl, note)
+            _, detail = self.action.execute(
+                action, src_ip, ttl, note,
+                incident_id=incident.incident_id, threat=threat.value,
+            )
             incident.action_detail = detail
             # 4) Verificacion post-mitigacion
             ok, vnote = self.action.verify(action, src_ip)

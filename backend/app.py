@@ -77,7 +77,22 @@ def config():
             "dos": settings.ttl_dos,
             "ransomware": settings.ttl_ransomware,
         },
+        "telegram_enabled": settings.telegram_enabled,
     }
+
+
+@app.post("/api/telegram/test")
+def telegram_test():
+    """Envia un mensaje de prueba a Telegram para verificar la configuracion."""
+    if not settings.telegram_enabled:
+        return JSONResponse(
+            status_code=400,
+            content={"ok": False, "detail": "Telegram no configurado: define TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID en .env"},
+        )
+    agent.action.notifier.notify(
+        "\U0001F6E1 <b>Prueba de notificacion</b>\nEl agente de respuesta a incidentes esta conectado a este chat."
+    )
+    return {"ok": True, "detail": "Mensaje de prueba enviado a Telegram."}
 
 
 # ---- control del agente --------------------------------------------------
