@@ -134,6 +134,15 @@ Si quieres que el agente aplique bloqueos **reales** en el Firewall de Windows:
 Las reglas creadas (`AgenteIA_FW-xxxx`) son temporales y el agente las revierte
 automáticamente al expirar su TTL. Úsalo solo si entiendes lo que hace.
 
+> **Efecto real en los tres vectores (modo `windows`):** con `FIREWALL_MODE=windows`
+> y el servidor como Administrador, el agente aplica una regla **real** de bloqueo
+> (`netsh ... action=block`) de la IP atacante para los tres casos:
+> **fuerza bruta** (DROP de la IP), **DoS** (contencion/DROP de la IP por saturacion)
+> y **ransomware** (aislamiento de la IP real que origino el cifrado). La maquina
+> atacante recibe el aviso de bloqueo via `/api/me` (banner en su navegador), igual
+> que en fuerza bruta. Las IPs de la whitelist (incluida `127.0.0.1`) NUNCA se
+> bloquean, para evitar autodenegacion de servicio en la demo local.
+
 ### TTL configurable por tipo de amenaza
 
 El **TTL** (tiempo que una regla permanece activa antes de revertirse) se

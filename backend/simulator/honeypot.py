@@ -22,6 +22,12 @@ class Honeypot:
         self._snapshot: dict[str, float] = {}
         self._lock = threading.Lock()
         self._stop = False
+        # IP del atacante que disparo el ultimo ataque de ransomware, para
+        # atribuir los eventos de integridad a una fuente real (y poder
+        # bloquearla/alertarla). Si no hay atribucion reciente, se usa la IP
+        # de la victima como antes (comportamiento de demo local).
+        self._attacker_ip: str = "10.0.10.10"
+        self._attacker_until: float = 0.0
         self.seed_decoys()
         self._watcher = threading.Thread(target=self._watch_loop, daemon=True)
         self._watcher.start()
@@ -34,6 +40,23 @@ class Honeypot:
             path = self.dir / f"documento_{i:03d}.txt"
             path.write_text(f"Archivo senuelo {i} - contenido legitimo de la victima.\n")
         self._snapshot = self._scan()
+
+    def attribute(self, attacker_ip: str | None, window_seconds: float = 30.0) -> None:
+        """Registra la IP del atacante que lanzo el ransomware. Los eventos de
+        integridad detectados en los proximos `window_seconds` se atribuiran a
+        esa IP para que el agente pueda aislarla/alertarla."""
+        if not attacker_ip:
+            return
+        with self._lock:
+            self._attacker_ip = attacker_ip
+            self._attacker_until = time.time() + window_seconds
+
+    def _current_src_ip(self) -> str:
+        """IP a atribuir a un evento de integridad ahora mismo."""
+        with self._lock:
+            if time.time() <= self._attacker_until:
+                return self._attacker_ip
+        return "10.0.10.10"
 
     def _scan(self) -> dict[str, float]:
         snap = {}
@@ -67,7 +90,7 @@ class Honeypot:
                 for name in changed:
                     self.on_event(
                         SecurityEvent(
-                            src_ip="10.0.10.10",
+                            src_ip=self._current_src_ip(),
                             dst_ip="10.0.10.10",
                             event_type=EventType.FILE_MODIFIED,
                             signature="FILE-INTEGRITY cifrado/renombrado anomalo",

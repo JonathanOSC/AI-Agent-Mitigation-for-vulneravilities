@@ -84,7 +84,9 @@ class Reasoner:
                 "threat_class": ThreatClass.RANSOMWARE.value,
                 "severity": Severity.CRITICA.value,
                 "confidence": min(1.0, 0.6 + mods / 100),
-                "src_ip": "10.0.10.10",
+                # IP de origen dominante de los eventos de integridad: sera la
+                # del atacante atribuido (o 10.0.10.10 si no hubo atribucion).
+                "src_ip": top_src or "10.0.10.10",
                 "reasoning": " ".join(reasoning_steps + ["Accion: aislar la subred de la victima."]),
             }
 

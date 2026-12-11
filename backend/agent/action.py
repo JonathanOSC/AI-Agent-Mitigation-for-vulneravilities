@@ -60,10 +60,13 @@ class ActionModule:
             return False, "Fallo: la regla no aparece activa en el firewall."
 
         if action == ActionType.RATE_LIMIT:
-            # El rate-limit no bloquea totalmente la IP; se verifica que la regla exista.
+            # DoS: se aplica una contencion real (DROP) de la IP atacante. Se
+            # verifica igual que un bloqueo: la IP debe quedar contenida.
+            if self.fw.is_blocked(src_ip):
+                return True, "Verificado: trafico de saturacion desde la IP contenido (DROP real)."
             active = any(r["target_ip"] == src_ip for r in self.fw.active_rules())
             if active:
-                return True, "Verificado: saturacion eliminada; RTT estabilizado tras rate-limiting."
-            return False, "Fallo: la regla de rate-limiting no esta activa."
+                return True, "Verificado: regla de contencion activa."
+            return False, "Fallo: la regla de contencion de DoS no esta activa."
 
         return True, "Verificado."

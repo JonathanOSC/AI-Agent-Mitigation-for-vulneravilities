@@ -172,9 +172,12 @@ setInterval(poll, 1000);
 
 // --------------------------------------------------------------------------
 // Autodeteccion de bloqueo del PROPIO navegador (lado atacante).
-// - Modo sim: /api/me responde blocked=true -> muestra el banner.
-// - Modo windows: el bloqueo real corta el trafico; /api/me deja de responder.
-//   Si antes respondia y empieza a fallar de forma sostenida, se asume bloqueo.
+// - En AMBOS modos (sim y windows): /api/me responde blocked=true y se muestra
+//   la pantalla roja. En modo windows el bloqueo real corta el resto del
+//   trafico del atacante, pero se deja abierto el puerto del panel a proposito
+//   para que pueda ver este aviso (misma experiencia que en sim).
+// - Fallback: si /api/me dejara de responder de forma sostenida (p. ej. un
+//   bloqueo total), tras varios fallos se asume bloqueo y se muestra el banner.
 // --------------------------------------------------------------------------
 const alertEl = document.getElementById("block-alert");
 const alertDetail = document.getElementById("block-alert-detail");
@@ -185,9 +188,10 @@ let failStreak = 0;
 function showBlockAlert(ip, remaining, osNote) {
   alertDetail.textContent =
     `La IP ${ip || "de este equipo"} fue bloqueada por el agente tras detectar actividad maliciosa.`;
-  alertRemaining.textContent = remaining
-    ? `El bloqueo se levantará automáticamente en ~${Math.ceil(remaining)} s.`
-    : (osNote || "");
+  const parts = [];
+  if (remaining) parts.push(`El bloqueo se levantará automáticamente en ~${Math.ceil(remaining)} s.`);
+  if (osNote) parts.push(osNote);
+  alertRemaining.textContent = parts.join(" ");
   alertEl.classList.remove("hidden");
 }
 function hideBlockAlert() {

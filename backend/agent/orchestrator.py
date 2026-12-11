@@ -204,7 +204,7 @@ class Agent:
         """IPs actualmente bloqueadas/aisladas, con su estado de SO y tiempo restante."""
         out = []
         for r in self.firewall.active_rules():
-            if r["action"] in ("bloqueo_ip", "aislamiento_subred"):
+            if r["action"] in ("bloqueo_ip", "aislamiento_subred", "limitacion_tasa"):
                 out.append({
                     "ip": r["target_ip"],
                     "action": r["action"],

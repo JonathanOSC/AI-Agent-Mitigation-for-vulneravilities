@@ -57,6 +57,10 @@ class Settings:
     # Notificaciones a Telegram. Se activan solo si hay token y chat id.
     telegram_bot_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", "").strip())
     telegram_chat_id: str = field(default_factory=lambda: os.getenv("TELEGRAM_CHAT_ID", "").strip())
+    # Puerto del panel web. Se excluye del bloqueo real en modo windows para
+    # que la maquina atacante siga pudiendo ver la pantalla de bloqueo (/api/me),
+    # igual que en modo sim, aunque el resto de su trafico quede cortado.
+    server_port: int = field(default_factory=lambda: _ttl("SERVER_PORT", 8000))
 
     @property
     def llm_enabled(self) -> bool:

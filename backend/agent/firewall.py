@@ -72,10 +72,15 @@ class Firewall:
             self._revert_windows(rule)
         return True
 
+    # Acciones que implican que la IP objetivo esta efectivamente contenida
+    # (bloqueada/aislada/limitada). Se usan para is_blocked() y para decidir
+    # que reglas se aplican de verdad en el Firewall de Windows.
+    _BLOCKING_ACTIONS = ("bloqueo_ip", "aislamiento_subred", "limitacion_tasa")
+
     def is_blocked(self, ip: str) -> bool:
         with self._lock:
             return any(
-                r.active and r.target_ip == ip and r.action in ("bloqueo_ip", "aislamiento_subred")
+                r.active and r.target_ip == ip and r.action in self._BLOCKING_ACTIONS
                 for r in self.rules.values()
             )
 
@@ -147,6 +152,18 @@ class Firewall:
                 self.revert(rid)
             time.sleep(0.5)
 
+    @staticmethod
+    def _block_ports_excluding(panel_port: int) -> str:
+        """Devuelve el rango de puertos TCP a bloquear, excluyendo el puerto
+        del panel web (para no cortar el acceso al dashboard de la victima/
+        atacante). Formato aceptado por netsh: "1-7999,8001-65535"."""
+        p = int(panel_port)
+        if p <= 1:
+            return "2-65535"
+        if p >= 65535:
+            return "1-65534"
+        return f"1-{p - 1},{p + 1}-65535"
+
     def _apply_windows(self, rule: FirewallRule) -> None:
         # Bloqueo real de entrada desde la IP. Requiere privilegios de admin.
         ip = rule.target_ip
@@ -155,36 +172,63 @@ class Firewall:
             rule.os_status = "omitido: sin IP de origen real que bloquear"
             return
 
-        name = f"AgenteIA_{rule.rule_id}"
+        base = f"AgenteIA_{rule.rule_id}"
+        # Se crean DOS reglas para cortar el trafico del atacante de verdad sin
+        # dejar fuera el panel web:
+        #   1) TCP en todos los puertos MENOS el del panel -> corta SSH, HTTP de
+        #      ataque y SYN flood, pero deja vivo el dashboard para que la maquina
+        #      atacante siga viendo la pantalla de bloqueo (/api/me).
+        #   2) ICMPv4 -> corta el ping desde esa IP (prueba visible del bloqueo).
+        local_ports = self._block_ports_excluding(settings.server_port)
+        specs = [
+            (f"{base}-tcp", ["protocol=TCP", f"localport={local_ports}"]),
+            (f"{base}-icmp", ["protocol=icmpv4"]),
+        ]
+        results = []
         try:
-            result = subprocess.run(
-                [
-                    "netsh", "advfirewall", "firewall", "add", "rule",
-                    f"name={name}", "dir=in", "action=block",
-                    f"remoteip={ip}",
-                ],
-                check=False, capture_output=True, text=True, timeout=10,
-            )
-            if result.returncode == 0:
-                rule.os_status = f"aplicado: bloqueo real de {ip} en Firewall de Windows"
-            else:
-                err = (result.stderr or result.stdout or "").strip()
-                low = err.lower()
-                if "elevation" in low or "requested operation requires" in low or "acceso" in low or "denied" in low:
-                    rule.os_status = "FALLO: se requieren permisos de administrador (ejecuta el servidor como admin)"
-                else:
-                    rule.os_status = f"FALLO: netsh devolvio codigo {result.returncode}: {err[:120]}"
+            for name, extra in specs:
+                r = subprocess.run(
+                    [
+                        "netsh", "advfirewall", "firewall", "add", "rule",
+                        f"name={name}", "dir=in", "action=block",
+                        *extra, f"remoteip={ip}",
+                    ],
+                    check=False, capture_output=True, text=True, timeout=10,
+                )
+                results.append(r)
         except FileNotFoundError:
             rule.os_status = "FALLO: netsh no disponible (no es Windows?)"
+            return
         except Exception as exc:
             rule.os_status = f"FALLO: {exc}"
+            return
+
+        if all(r.returncode == 0 for r in results):
+            kind = {
+                "bloqueo_ip": "bloqueo real",
+                "aislamiento_subred": "aislamiento real",
+                "limitacion_tasa": "contencion real (DROP por saturacion)",
+            }.get(rule.action, "bloqueo real")
+            rule.os_status = f"aplicado: {kind} de {ip} (TCP + ICMP/ping) en Firewall de Windows"
+        else:
+            err = ""
+            for r in results:
+                if r.returncode != 0:
+                    err = (r.stderr or r.stdout or "").strip()
+                    break
+            low = err.lower()
+            if "elevation" in low or "requested operation requires" in low or "acceso" in low or "denied" in low:
+                rule.os_status = "FALLO: se requieren permisos de administrador (ejecuta el servidor como admin)"
+            else:
+                rule.os_status = f"FALLO: netsh devolvio codigo distinto de 0: {err[:120]}"
 
     def _revert_windows(self, rule: FirewallRule) -> None:
-        name = f"AgenteIA_{rule.rule_id}"
-        try:
-            subprocess.run(
-                ["netsh", "advfirewall", "firewall", "delete", "rule", f"name={name}"],
-                check=False, capture_output=True, timeout=10,
-            )
-        except Exception:
-            pass
+        base = f"AgenteIA_{rule.rule_id}"
+        for name in (f"{base}-tcp", f"{base}-icmp"):
+            try:
+                subprocess.run(
+                    ["netsh", "advfirewall", "firewall", "delete", "rule", f"name={name}"],
+                    check=False, capture_output=True, timeout=10,
+                )
+            except Exception:
+                pass

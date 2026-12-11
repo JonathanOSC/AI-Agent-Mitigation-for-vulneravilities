@@ -124,9 +124,13 @@ def attack_dos(req: AttackRequest, request: Request):
 
 
 @app.post("/api/attack/ransomware")
-def attack_ransom(req: AttackRequest):
+def attack_ransom(req: AttackRequest, request: Request):
+    # Atribuye los eventos de integridad a la IP real del atacante, de modo
+    # que el agente pueda aislar/alertar a esa maquina (no a la victima).
+    ip = _client_ip(request, req)
+    honeypot.attribute(ip)
     simulator.ransomware(files=req.intensity or 30)
-    return {"launched": "Ransomware (simulado)", "files": req.intensity or 30}
+    return {"launched": "Ransomware (simulado)", "files": req.intensity or 30, "src_ip": ip or "10.0.10.10"}
 
 
 @app.post("/api/attack/benign")
@@ -172,7 +176,7 @@ def me(request: Request):
     blocked = agent.firewall.is_blocked(ip)
     rule = None
     for r in agent.firewall.active_rules():
-        if r["target_ip"] == ip and r["action"] in ("bloqueo_ip", "aislamiento_subred"):
+        if r["target_ip"] == ip and r["action"] in ("bloqueo_ip", "aislamiento_subred", "limitacion_tasa"):
             rule = r
             break
     return {"ip": ip, "blocked": blocked, "rule": rule}
