@@ -50,12 +50,39 @@ class Reasoner:
     def classify(self, events: list[SecurityEvent]) -> dict:
         summary = self.summarize(events)
 
+        # 0) Prioridad por VOLUMEN: un flood o un cifrado masivo es un hecho de
+        #    datos, no una opinion. Si el volumen supera el umbral, clasificamos
+        #    localmente y NO dejamos que Gemini lo rebaje a 'Normal'. Esto evita
+        #    que un ataque real (p. ej. ping/SYN flood) pase desapercibido.
+        from backend.core.models import EventType as _ET
+        from collections import Counter as _C
+        _bt = _C(e.event_type.value for e in events)
+        _syn = _bt.get(_ET.TCP_SYN.value, 0)
+        _icmp = _bt.get(_ET.ICMP.value, 0)
+        _mods = _bt.get(_ET.FILE_MODIFIED.value, 0)
+        _fails = _bt.get(_ET.SSH_LOGIN_FAIL.value, 0)
+        if (_mods >= settings.ransomware_mods
+                or (_syn + _icmp) >= settings.dos_packets
+                or _fails >= settings.brute_force_fails):
+            local = self._local_classify(events, summary)
+            local["engine"] = "local"
+            return local
+
         # 1) Intento con Gemini
         if self.gemini.available:
             result = self.gemini.classify(summary)
             if result and result.get("threat_class"):
                 result["engine"] = "gemini"
-                result.setdefault("src_ip", summary["ip_origen_dominante"])
+                # La IP a mitigar es un HECHO de los eventos, no una opinion del
+                # LLM: Gemini a veces devuelve la IP de la victima (10.0.10.10) o
+                # una vacia, lo que impedia el bloqueo real. Forzamos la IP de
+                # origen dominante observada en la ventana. Solo se respeta la de
+                # Gemini si coincide con una IP real presente en los eventos.
+                dominante = summary.get("ip_origen_dominante", "")
+                ips_reales = {e.src_ip for e in events}
+                gem_ip = (result.get("src_ip") or "").strip()
+                if gem_ip not in ips_reales or gem_ip in ("", "0.0.0.0", "10.0.10.10"):
+                    result["src_ip"] = dominante
                 return self._normalize(result, summary)
 
         # 2) Clasificador local determinista
@@ -75,10 +102,10 @@ class Reasoner:
 
         reasoning_steps = [f"Observacion: {dict(by_type)} de IP dominante {top_src}."]
 
-        if mods >= RANSOMWARE_MODS:
+        if mods >= settings.ransomware_mods:
             reasoning_steps.append(
                 f"Pensamiento: {mods} modificaciones de archivo en el honeypot superan el umbral "
-                f"({RANSOMWARE_MODS}); patron de cifrado masivo."
+                f"({settings.ransomware_mods}); patron de cifrado masivo."
             )
             return {
                 "threat_class": ThreatClass.RANSOMWARE.value,
@@ -90,10 +117,10 @@ class Reasoner:
                 "reasoning": " ".join(reasoning_steps + ["Accion: aislar la subred de la victima."]),
             }
 
-        if (syn + icmp) >= DOS_PACKETS:
+        if (syn + icmp) >= settings.dos_packets:
             reasoning_steps.append(
                 f"Pensamiento: rafaga volumetrica de {syn} SYN + {icmp} ICMP supera el umbral "
-                f"({DOS_PACKETS}); saturacion del enlace."
+                f"({settings.dos_packets}); saturacion del enlace."
             )
             return {
                 "threat_class": ThreatClass.DOS.value,
@@ -103,10 +130,10 @@ class Reasoner:
                 "reasoning": " ".join(reasoning_steps + ["Accion: aplicar rate-limiting en WAN."]),
             }
 
-        if fails >= BRUTE_FORCE_FAILS:
+        if fails >= settings.brute_force_fails:
             reasoning_steps.append(
                 f"Pensamiento: {fails} fallos de autenticacion SSH desde {top_src} superan el umbral "
-                f"({BRUTE_FORCE_FAILS}); ataque de diccionario."
+                f"({settings.brute_force_fails}); ataque de diccionario."
             )
             return {
                 "threat_class": ThreatClass.BRUTE_FORCE.value,

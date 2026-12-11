@@ -222,3 +222,49 @@ bloqueo esta activo; desaparecen al expirar el TTL.
 | Como son los ataques en el codigo | Inyectan `SecurityEvent` en memoria; NO generan trafico de red real. |
 | Lanzarlos por consola | Nivel A: `curl` a `/api/attack/...`. Nivel B: hping3/Hydra/ping para trafico real. |
 | Ver el bloqueo TCP | Wireshark, `ping`, `Test-NetConnection`, `netsh ... findstr AgenteIA`, o el panel. Solo en modo `windows`. |
+
+
+---
+
+## Apendice: "hago ping y el servidor lo lee pero no lo detiene"
+
+Esto tiene una explicacion de volumen, no de bug:
+
+- `ping -t IP` envia **~1 paquete por segundo** por terminal. Con 5 terminales
+  son ~5 ICMP/seg = ~25 por ventana de 5 s. No es un "flood" real.
+- El umbral de DoS por defecto es alto (40 por ventana) porque esta pensado para
+  un flood de verdad (miles de paquetes/seg con hping3 `--flood`).
+- Por eso el sensor **capta** los ICMP (los ves en el log en vivo) pero el agente
+  los clasifica como **Normal** y no bloquea.
+
+### Como hacer que tus `ping` lo disparen
+El umbral ahora es configurable en `.env`:
+
+```
+DOS_PACKETS=15        # baja la sensibilidad para la demo con ping
+BRUTE_FORCE_FAILS=10
+RANSOMWARE_MODS=12
+```
+
+Con `DOS_PACKETS=15`, varias terminales con `ping -t` superan el umbral y el
+agente clasifica DoS y bloquea. Sube el numero si tienes falsos positivos.
+
+Ademas, ahora el **volumen manda sobre Gemini**: si el numero de paquetes supera
+el umbral, se clasifica DoS aunque el LLM lo considere trafico normal. Un flood es
+un hecho de datos, no una interpretacion.
+
+### Para una demo mas realista (flood de verdad)
+Desde el PC atacante, en lugar de `ping -t`, usa un flood:
+
+```bash
+# SYN flood (miles de paquetes/seg) a un puerto que NO sea el panel
+sudo hping3 -S -p 80 --flood IP-DEL-SERVIDOR
+# ICMP flood
+sudo hping3 -1 --flood IP-DEL-SERVIDOR
+```
+Un flood supera cualquier umbral razonable al instante.
+
+### Requisito para bloqueo real
+Recuerda arrancar el servidor **como Administrador**: solo asi el sensor usa el
+modo `raw` (IP exacta del atacante) y el firewall aplica el bloqueo real. Tras
+cambiar el `.env`, **reinicia el servidor** para que tome los nuevos umbrales.

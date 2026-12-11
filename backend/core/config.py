@@ -61,6 +61,17 @@ class Settings:
     # que la maquina atacante siga pudiendo ver la pantalla de bloqueo (/api/me),
     # igual que en modo sim, aunque el resto de su trafico quede cortado.
     server_port: int = field(default_factory=lambda: _ttl("SERVER_PORT", 8000))
+    # Sensor de trafico de red REAL: convierte paquetes ICMP/SYN entrantes en
+    # eventos para que ataques reales (ping flood, SYN flood desde otro PC) se
+    # detecten. 'on' para activarlo. En modo captura precisa requiere
+    # Administrador; si no, cae a un modo contador por volumen.
+    network_sensor: str = field(default_factory=lambda: os.getenv("NETWORK_SENSOR", "off").strip().lower())
+    # Umbrales de deteccion del motor local (eventos por ventana). Configurables
+    # para ajustar la sensibilidad a tu entorno de pruebas (p. ej. bajar DOS si
+    # pruebas con 'ping -t' en vez de un flood real de miles de paquetes).
+    brute_force_fails: int = field(default_factory=lambda: _ttl("BRUTE_FORCE_FAILS", 10))
+    dos_packets: int = field(default_factory=lambda: _ttl("DOS_PACKETS", 40))
+    ransomware_mods: int = field(default_factory=lambda: _ttl("RANSOMWARE_MODS", 12))
 
     @property
     def llm_enabled(self) -> bool:
@@ -69,6 +80,10 @@ class Settings:
     @property
     def telegram_enabled(self) -> bool:
         return bool(self.telegram_bot_token and self.telegram_chat_id)
+
+    @property
+    def network_sensor_enabled(self) -> bool:
+        return self.network_sensor in ("on", "true", "1", "yes")
 
     def ensure_dirs(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)

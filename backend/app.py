@@ -17,12 +17,14 @@ from backend.core.config import AUDIT_LOG, FRONTEND_DIR, settings
 from backend.evaluation import run_campaign
 from backend.simulator.attacks import AttackSimulator
 from backend.simulator.honeypot import Honeypot
+from backend.sensor.netmon import NetworkSensor
 
 app = FastAPI(title="Agente IA - Respuesta a Incidentes", version="1.0.0")
 
 agent = Agent()
 honeypot = Honeypot(on_event=agent.emit_event)
 simulator = AttackSimulator(emit=agent.emit_event)
+sensor = NetworkSensor(emit=agent.emit_event, server_port=settings.server_port)
 
 
 @app.on_event("startup")
@@ -30,11 +32,15 @@ def _startup():
     # Limpia reglas huerfanas de una ejecucion anterior (si el server se cerro de golpe).
     agent.firewall.cleanup_stale_os_rules()
     agent.start()
+    # Arranca el sensor de red real solo si esta activado en .env.
+    if settings.network_sensor_enabled:
+        sensor.start()
 
 
 @app.on_event("shutdown")
 def _shutdown():
     # Revierte TODAS las reglas de firewall para no dejar bloqueos huerfanos.
+    sensor.stop()
     agent.shutdown()
 
 
@@ -78,6 +84,7 @@ def config():
             "ransomware": settings.ttl_ransomware,
         },
         "telegram_enabled": settings.telegram_enabled,
+        "network_sensor": sensor.snapshot(),
     }
 
 

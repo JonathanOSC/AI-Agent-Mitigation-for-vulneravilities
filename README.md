@@ -187,6 +187,23 @@ Si Telegram falla o no esta configurado, **la mitigacion sigue funcionando
 igual**: la notificacion es best-effort y nunca bloquea el agente. El token
 nunca se escribe en logs.
 
+### Detectar ataques de red REALES (sensor de red)
+
+Por defecto los botones del panel generan ataques *simulados* en memoria.
+Si quieres que el agente reaccione a **trafico real** desde otro PC (p. ej.
+`ping -t IP -l 60000` o un SYN flood), activa el sensor de red en `.env`:
+
+```
+NETWORK_SENSOR=on
+```
+
+- Ejecuta el servidor **como Administrador** para captura precisa de la IP
+  atacante (usa un socket RAW de Windows). Sin Administrador funciona en un
+  modo por volumen, menos preciso.
+- El sensor ignora el puerto del panel (8000) y el trafico propio, asi que
+  no se auto-detecta ni corta el dashboard.
+- Estado visible en `/api/config` bajo `network_sensor`.
+
 ---
 
 ## 6. Estructura del proyecto

@@ -79,6 +79,24 @@ class AttackSimulator:
                 f for f in os.listdir(HONEYPOT_DIR)
                 if f.startswith("documento_") and f.endswith(".txt")
             )
+            # Si no quedan senuelos sin cifrar (p. ej. un ataque anterior ya
+            # los convirtio todos en .locked), los recreamos para que el
+            # ataque SIEMPRE tenga archivos que cifrar. Sin esto, un segundo
+            # ataque no modificaria nada y el honeypot no emitiria eventos.
+            if len(decoys) < files:
+                existing = [f for f in os.listdir(HONEYPOT_DIR) if f.startswith("documento_") and f.endswith(".txt")]
+                start = len(existing)
+                for i in range(start, max(files, 30)):
+                    fp = HONEYPOT_DIR / f"documento_{i:03d}.txt"
+                    if not fp.exists():
+                        try:
+                            fp.write_text(f"Archivo senuelo {i} - contenido legitimo de la victima.\n")
+                        except OSError:
+                            pass
+                decoys = sorted(
+                    f for f in os.listdir(HONEYPOT_DIR)
+                    if f.startswith("documento_") and f.endswith(".txt")
+                )
             for name in decoys[:files]:
                 src = HONEYPOT_DIR / name
                 dst = HONEYPOT_DIR / (name + ".locked")
