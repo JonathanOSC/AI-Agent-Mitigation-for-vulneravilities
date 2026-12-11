@@ -27,6 +27,19 @@ def _csv(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def _ttl(env_var: str, default: int) -> int:
+    """Lee un TTL (segundos) desde el entorno. Si falta, esta vacio, no es
+    numerico o no es positivo, usa el valor por defecto."""
+    raw = os.getenv(env_var, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(float(raw))
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
 @dataclass
 class Settings:
     gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", "").strip())
@@ -36,6 +49,11 @@ class Settings:
     whitelist: list[str] = field(
         default_factory=lambda: _csv(os.getenv("WHITELIST", "127.0.0.1,192.168.10.20,10.0.10.1"))
     )
+    # TTL (segundos) de cada mitigacion. Configurable via .env; por defecto, los
+    # valores del paper. Un valor invalido o no positivo cae al valor por defecto.
+    ttl_brute_force: int = field(default_factory=lambda: _ttl("TTL_BRUTE_FORCE", 300))
+    ttl_dos: int = field(default_factory=lambda: _ttl("TTL_DOS", 180))
+    ttl_ransomware: int = field(default_factory=lambda: _ttl("TTL_RANSOMWARE", 600))
 
     @property
     def llm_enabled(self) -> bool:

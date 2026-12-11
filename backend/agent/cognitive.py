@@ -141,15 +141,16 @@ class Reasoner:
 class PolicyGuard:
     """Mente de politicas. Decide la accion y valida que sea segura."""
 
-    ACTION_FOR_CLASS = {
-        ThreatClass.BRUTE_FORCE: (ActionType.BLOCK_IP, 300),
-        ThreatClass.DOS: (ActionType.RATE_LIMIT, 180),
-        ThreatClass.RANSOMWARE: (ActionType.ISOLATE, 600),
-        ThreatClass.NORMAL: (ActionType.NONE, 0),
-    }
-
     def __init__(self, whitelist: list[str] | None = None):
         self.whitelist = set(whitelist or settings.whitelist)
+        # TTL por tipo de amenaza, leido de la configuracion (.env). Permite
+        # gestionar el tiempo de bloqueo/mitigacion sin tocar el codigo.
+        self.ACTION_FOR_CLASS = {
+            ThreatClass.BRUTE_FORCE: (ActionType.BLOCK_IP, settings.ttl_brute_force),
+            ThreatClass.DOS: (ActionType.RATE_LIMIT, settings.ttl_dos),
+            ThreatClass.RANSOMWARE: (ActionType.ISOLATE, settings.ttl_ransomware),
+            ThreatClass.NORMAL: (ActionType.NONE, 0),
+        }
 
     def decide(self, threat: ThreatClass, src_ip: str) -> tuple[ActionType, int, bool, str]:
         """Devuelve (accion, ttl, aprobada, nota)."""

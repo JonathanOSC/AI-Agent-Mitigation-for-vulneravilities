@@ -3,8 +3,9 @@
 # Uso (PowerShell Core/pwsh): ./run.ps1
 #
 # Parametros opcionales:
-#   -Host  0.0.0.0   -> escuchar en toda la red (acceso desde otros PCs)
-#   -Host  127.0.0.1 -> solo local (por defecto, mas seguro)
+#   (por defecto escucha en 0.0.0.0 -> accesible desde otros PCs de la red)
+#   -BindHost 0.0.0.0   -> escuchar en toda la red (acceso desde otros PCs)
+#   -BindHost 127.0.0.1 -> solo local (mas seguro, no accesible desde la red)
 #   -Port  8000
 param(
     [string]$BindHost = "0.0.0.0",

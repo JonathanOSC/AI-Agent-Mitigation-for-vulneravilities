@@ -17,13 +17,49 @@ los mismos eventos y aplica mitigación reversible.
 ## 1. Arranque rápido
 
 
+La forma recomendada de arrancar es con **`run.ps1`**. Instala dependencias,
+crea el `.env` si no existe, escucha en toda la red e **imprime las URLs LAN**
+que debes abrir desde otros PCs.
+
 ```powershell
-pip install -r requirements.txt
-copy .env.example .env          # opcional: edita GEMINI_API_KEY
-python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+.\run.ps1
 ```
 
-Abre **http://127.0.0.1:8000** en el navegador.
+Si PowerShell bloquea el script por la politica de ejecucion:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File run.ps1
+```
+
+- **En este PC**: abre **http://127.0.0.1:8000**.
+- **Desde otro PC de la misma red**: abre una de las URLs que `run.ps1` imprime
+  al arrancar (NO uses `127.0.0.1` desde el cliente).
+
+> **Importante para el acceso desde otra maquina (LAN):** ademas de arrancar
+> con `run.ps1`, debes **abrir el puerto 8000 en el Firewall de Windows**. Que
+> el `ping` funcione NO significa que el puerto TCP 8000 este abierto. Ejecuta
+> una vez, **como Administrador**:
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File abrir_puerto.ps1
+> ```
+>
+> Para quitar la regla al terminar: `.\abrir_puerto.ps1 -Remove`.
+
+### Parametros y arranque manual
+
+```powershell
+.\run.ps1 -BindHost 127.0.0.1    # solo este PC (no accesible desde la red)
+.\run.ps1 -Port 9000             # cambiar el puerto
+```
+
+Arranque manual (alternativa):
+
+```powershell
+pip install -r requirements.txt
+copy .env.example .env
+python -m uvicorn backend.app:app --host 0.0.0.0 --port 8000
+```
 
 ---
 
@@ -97,6 +133,21 @@ Si quieres que el agente aplique bloqueos **reales** en el Firewall de Windows:
 
 Las reglas creadas (`AgenteIA_FW-xxxx`) son temporales y el agente las revierte
 automáticamente al expirar su TTL. Úsalo solo si entiendes lo que hace.
+
+### TTL configurable por tipo de amenaza
+
+El **TTL** (tiempo que una regla permanece activa antes de revertirse) se
+puede ajustar desde `.env`, en segundos, por cada tipo de amenaza:
+
+```
+TTL_BRUTE_FORCE=300     # bloqueo de IP por fuerza bruta SSH
+TTL_DOS=180             # rate-limiting por DoS
+TTL_RANSOMWARE=600      # aislamiento de subred por ransomware
+```
+
+Si no defines estas variables se usan los valores por defecto del paper
+(300 / 180 / 600 s). Un valor invalido o negativo tambien cae al valor por
+defecto. Cambia los numeros y reinicia el servidor para aplicarlos.
 
 ---
 

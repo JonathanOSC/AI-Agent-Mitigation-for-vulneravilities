@@ -72,6 +72,11 @@ def config():
         "firewall_mode": settings.firewall_mode,
         "window_seconds": settings.window_seconds,
         "whitelist": settings.whitelist,
+        "ttl": {
+            "brute_force": settings.ttl_brute_force,
+            "dos": settings.ttl_dos,
+            "ransomware": settings.ttl_ransomware,
+        },
     }
 
 
