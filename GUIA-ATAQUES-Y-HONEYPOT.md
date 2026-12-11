@@ -268,3 +268,48 @@ Un flood supera cualquier umbral razonable al instante.
 Recuerda arrancar el servidor **como Administrador**: solo asi el sensor usa el
 modo `raw` (IP exacta del atacante) y el firewall aplica el bloqueo real. Tras
 cambiar el `.env`, **reinicia el servidor** para que tome los nuevos umbrales.
+
+
+---
+
+## Apendice: fuerza bruta REAL (honeypot SSH)
+
+El sensor de red capta ICMP y SYN, pero NO distingue intentos de login SSH. Para
+detectar **fuerza bruta real** se anade un honeypot SSH: un listener en el puerto
+22 que registra cada intento de conexion/login y lo convierte en eventos
+`SSH_LOGIN_FAIL` reales.
+
+### Activar
+En `.env`:
+```
+SSH_HONEYPOT=on
+SSH_HONEYPOT_PORT=22
+```
+Reinicia el servidor. Escuchar en el puerto 22 puede requerir **Administrador**
+(y que no haya otro servicio SSH ocupando el puerto). Puedes usar otro puerto,
+p. ej. `SSH_HONEYPOT_PORT=2222`, y apuntar el atacante ahi.
+
+### Probar desde el otro PC
+Cualquier herramienta que se conecte al puerto genera intentos:
+
+```bash
+# Con cliente ssh (cada reintento es un intento):
+ssh admin@192.168.1.20
+
+# Con Hydra (fuerza bruta de diccionario real):
+hydra -l admin -P passwords.txt ssh://192.168.1.20
+
+# Incluso un bucle de conexiones TCP lo dispara:
+```
+```powershell
+1..15 | ForEach-Object { Test-NetConnection 192.168.1.20 -Port 22 -WarningAction SilentlyContinue | Out-Null }
+```
+
+Tras superar el umbral `BRUTE_FORCE_FAILS` por ventana, el agente clasifica
+**Fuerza Bruta**, bloquea la IP del atacante (modo windows + Administrador) y
+envia Telegram. Si pruebas desde el propio servidor (127.0.0.1) se VETA por la
+whitelist; usa el otro PC para ver el bloqueo real.
+
+### Nota de seguridad
+El honeypot NO autentica ni ejecuta nada del cliente: solo cuenta intentos y
+cierra. El contenido recibido se trata como datos opacos.

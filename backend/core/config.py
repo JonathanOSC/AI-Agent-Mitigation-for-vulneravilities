@@ -72,6 +72,10 @@ class Settings:
     brute_force_fails: int = field(default_factory=lambda: _ttl("BRUTE_FORCE_FAILS", 10))
     dos_packets: int = field(default_factory=lambda: _ttl("DOS_PACKETS", 40))
     ransomware_mods: int = field(default_factory=lambda: _ttl("RANSOMWARE_MODS", 12))
+    # Honeypot SSH: listener en el puerto SSH que convierte intentos de
+    # conexion/login reales en eventos de fuerza bruta. 'on' para activarlo.
+    ssh_honeypot: str = field(default_factory=lambda: os.getenv("SSH_HONEYPOT", "off").strip().lower())
+    ssh_honeypot_port: int = field(default_factory=lambda: _ttl("SSH_HONEYPOT_PORT", 22))
 
     @property
     def llm_enabled(self) -> bool:
@@ -84,6 +88,10 @@ class Settings:
     @property
     def network_sensor_enabled(self) -> bool:
         return self.network_sensor in ("on", "true", "1", "yes")
+
+    @property
+    def ssh_honeypot_enabled(self) -> bool:
+        return self.ssh_honeypot in ("on", "true", "1", "yes")
 
     def ensure_dirs(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)

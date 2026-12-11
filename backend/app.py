@@ -18,6 +18,7 @@ from backend.evaluation import run_campaign
 from backend.simulator.attacks import AttackSimulator
 from backend.simulator.honeypot import Honeypot
 from backend.sensor.netmon import NetworkSensor
+from backend.sensor.ssh_honeypot import SSHHoneypot
 
 app = FastAPI(title="Agente IA - Respuesta a Incidentes", version="1.0.0")
 
@@ -25,6 +26,7 @@ agent = Agent()
 honeypot = Honeypot(on_event=agent.emit_event)
 simulator = AttackSimulator(emit=agent.emit_event)
 sensor = NetworkSensor(emit=agent.emit_event, server_port=settings.server_port)
+ssh_honeypot = SSHHoneypot(emit=agent.emit_event, port=settings.ssh_honeypot_port)
 
 
 @app.on_event("startup")
@@ -35,12 +37,15 @@ def _startup():
     # Arranca el sensor de red real solo si esta activado en .env.
     if settings.network_sensor_enabled:
         sensor.start()
+    if settings.ssh_honeypot_enabled:
+        ssh_honeypot.start()
 
 
 @app.on_event("shutdown")
 def _shutdown():
     # Revierte TODAS las reglas de firewall para no dejar bloqueos huerfanos.
     sensor.stop()
+    ssh_honeypot.stop()
     agent.shutdown()
 
 
@@ -85,6 +90,7 @@ def config():
         },
         "telegram_enabled": settings.telegram_enabled,
         "network_sensor": sensor.snapshot(),
+        "ssh_honeypot": ssh_honeypot.snapshot(),
     }
 
 
