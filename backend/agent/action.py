@@ -24,6 +24,9 @@ class ActionModule:
             ActionType.RATE_LIMIT: f"Rate-limiting {rule.rule_id} en interfaz WAN para {src_ip} ({ttl}s).",
             ActionType.ISOLATE: f"Aislamiento {rule.rule_id} de subred LAN de la victima ({ttl}s).",
         }.get(action, "Accion aplicada.")
+        # En modo windows, anade el resultado del bloqueo real a nivel de SO.
+        if getattr(rule, "os_status", ""):
+            detail = f"{detail} [{rule.os_status}]"
         return rule, detail
 
     def verify(self, action: ActionType, src_ip: str) -> tuple[bool, str]:

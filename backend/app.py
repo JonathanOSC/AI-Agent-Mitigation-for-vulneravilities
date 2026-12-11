@@ -27,7 +27,15 @@ simulator = AttackSimulator(emit=agent.emit_event)
 
 @app.on_event("startup")
 def _startup():
+    # Limpia reglas huerfanas de una ejecucion anterior (si el server se cerro de golpe).
+    agent.firewall.cleanup_stale_os_rules()
     agent.start()
+
+
+@app.on_event("shutdown")
+def _shutdown():
+    # Revierte TODAS las reglas de firewall para no dejar bloqueos huerfanos.
+    agent.shutdown()
 
 
 # ---- modelos de peticion -------------------------------------------------
@@ -127,6 +135,27 @@ def audit(limit: int = 100):
 @app.post("/api/evaluate")
 def evaluate():
     return run_campaign()
+
+
+# ---- autoconsulta de bloqueo (para el lado atacante) ---------------------
+@app.get("/api/me")
+def me(request: Request):
+    """Indica si la IP que hace esta peticion esta bloqueada por el agente.
+
+    Nota: en modo 'windows', si el bloqueo real ya corto el trafico de esa IP,
+    esta peticion no llegara (el navegador vera un error de red), y el frontend
+    interpretara esa perdida de conexion como un bloqueo efectivo.
+    """
+    ip = request.client.host if request.client else ""
+    if ip in ("::1", "127.0.0.1"):
+        ip = "127.0.0.1"
+    blocked = agent.firewall.is_blocked(ip)
+    rule = None
+    for r in agent.firewall.active_rules():
+        if r["target_ip"] == ip and r["action"] in ("bloqueo_ip", "aislamiento_subred"):
+            rule = r
+            break
+    return {"ip": ip, "blocked": blocked, "rule": rule}
 
 
 # ---- frontend ------------------------------------------------------------

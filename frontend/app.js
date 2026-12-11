@@ -50,6 +50,7 @@ async function poll() {
     renderIncidents(s.recent_incidents);
     renderLive(s.live_log);
     renderRules(s.active_rules);
+    renderBlocked(s.blocked_ips);
   } catch (_) {}
 }
 
@@ -61,6 +62,28 @@ function renderBadges(s) {
   const ag = document.getElementById("badge-agent");
   ag.textContent = "agente: " + (s.running ? "activo" : "detenido");
   ag.className = "badge " + (s.running ? "on" : "");
+  const n = (s.blocked_ips || []).length;
+  const bb = document.getElementById("badge-blocked");
+  bb.textContent = "IPs bloqueadas: " + n;
+  bb.className = "badge " + (n > 0 ? "danger" : "");
+}
+
+function renderBlocked(list) {
+  const box = document.getElementById("blocked");
+  if (!list || !list.length) {
+    box.innerHTML = '<p class="empty">Ninguna IP bloqueada.</p>';
+    return;
+  }
+  box.innerHTML = list
+    .map((b) => {
+      const label = b.action === "aislamiento_subred" ? "aislada" : "bloqueada";
+      const os = b.os_status ? `<div class="os">${b.os_status}</div>` : "";
+      return `<div class="bip">
+        <span><span class="ip">${b.ip}</span> · ${label}${os}</span>
+        <span>${b.remaining}s</span>
+      </div>`;
+    })
+    .join("");
 }
 
 function renderIncidents(list) {
@@ -146,3 +169,52 @@ function renderMetrics(m) {
 
 poll();
 setInterval(poll, 1000);
+
+// --------------------------------------------------------------------------
+// Autodeteccion de bloqueo del PROPIO navegador (lado atacante).
+// - Modo sim: /api/me responde blocked=true -> muestra el banner.
+// - Modo windows: el bloqueo real corta el trafico; /api/me deja de responder.
+//   Si antes respondia y empieza a fallar de forma sostenida, se asume bloqueo.
+// --------------------------------------------------------------------------
+const alertEl = document.getElementById("block-alert");
+const alertDetail = document.getElementById("block-alert-detail");
+const alertRemaining = document.getElementById("block-alert-remaining");
+let hadConnection = false;
+let failStreak = 0;
+
+function showBlockAlert(ip, remaining, osNote) {
+  alertDetail.textContent =
+    `La IP ${ip || "de este equipo"} fue bloqueada por el agente tras detectar actividad maliciosa.`;
+  alertRemaining.textContent = remaining
+    ? `El bloqueo se levantará automáticamente en ~${Math.ceil(remaining)} s.`
+    : (osNote || "");
+  alertEl.classList.remove("hidden");
+}
+function hideBlockAlert() {
+  alertEl.classList.add("hidden");
+}
+
+async function checkSelf() {
+  try {
+    const r = await fetch("/api/me", { cache: "no-store" });
+    const me = await r.json();
+    hadConnection = true;
+    failStreak = 0;
+    if (me.blocked) {
+      showBlockAlert(me.ip, me.rule ? me.rule.remaining : null, me.rule ? me.rule.os_status : "");
+    } else {
+      hideBlockAlert();
+    }
+  } catch (_) {
+    // Sin respuesta. Si antes habia conexion, probablemente el firewall real
+    // corto el trafico de esta IP: mostramos el banner tras varios fallos.
+    failStreak++;
+    if (hadConnection && failStreak >= 3) {
+      showBlockAlert(null, null,
+        "Se perdió la conexión con el servidor: el firewall probablemente bloqueó tu tráfico.");
+    }
+  }
+}
+
+checkSelf();
+setInterval(checkSelf, 1500);

@@ -80,6 +80,14 @@ class Agent:
     def stop(self):
         self._running = False
 
+    def shutdown(self):
+        """Apagado completo: detiene el ciclo y revierte TODAS las reglas de
+        firewall para no dejar bloqueos huerfanos en el sistema."""
+        self._running = False
+        reverted = self.firewall.revert_all()
+        self.firewall.stop()  # detiene el hilo reaper (revert_all ya limpio las reglas)
+        return reverted
+
     def _loop(self):
         while self._running:
             time.sleep(settings.window_seconds)
@@ -184,6 +192,20 @@ class Agent:
                 "whitelist": list(self.policy.whitelist),
                 "buffer_size": self.buffer.size(),
                 "active_rules": self.firewall.active_rules(),
+                "blocked_ips": self._blocked_ips(),
                 "recent_incidents": list(self.recent_incidents)[:20],
                 "live_log": list(self.live_log)[:40],
             }
+
+    def _blocked_ips(self) -> list[dict]:
+        """IPs actualmente bloqueadas/aisladas, con su estado de SO y tiempo restante."""
+        out = []
+        for r in self.firewall.active_rules():
+            if r["action"] in ("bloqueo_ip", "aislamiento_subred"):
+                out.append({
+                    "ip": r["target_ip"],
+                    "action": r["action"],
+                    "remaining": r["remaining"],
+                    "os_status": r.get("os_status", ""),
+                })
+        return out

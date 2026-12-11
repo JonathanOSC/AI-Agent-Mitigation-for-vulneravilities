@@ -7,6 +7,16 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <!-- Alerta visible cuando la IP de ESTE navegador ha sido bloqueada por el agente -->
+  <div id="block-alert" class="block-alert hidden">
+    <div class="block-alert-box">
+      <div class="block-icon">⛔</div>
+      <h2>IP BLOQUEADA POR EL AGENTE</h2>
+      <p id="block-alert-detail">Tu dirección IP ha sido bloqueada tras detectar actividad maliciosa.</p>
+      <p class="block-sub" id="block-alert-remaining"></p>
+    </div>
+  </div>
+
   <header>
     <div>
       <h1>Agente Autónomo de IA</h1>
@@ -16,6 +26,7 @@
       <span id="badge-engine" class="badge">motor: —</span>
       <span id="badge-fw" class="badge">firewall: —</span>
       <span id="badge-agent" class="badge">agente: —</span>
+      <span id="badge-blocked" class="badge">IPs bloqueadas: 0</span>
     </div>
   </header>
 
@@ -67,9 +78,11 @@
     </div>
 
     <div class="columns">
-      <!-- Reglas activas -->
+      <!-- Reglas activas e IPs bloqueadas -->
       <section class="card">
-        <h2>Reglas de firewall activas</h2>
+        <h2>IPs bloqueadas</h2>
+        <div id="blocked"><p class="empty">Ninguna IP bloqueada.</p></div>
+        <h2 style="margin-top:16px;">Reglas de firewall activas</h2>
         <div id="rules"><p class="empty">Ninguna regla activa.</p></div>
       </section>
 

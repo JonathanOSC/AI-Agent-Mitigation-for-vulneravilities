@@ -40,6 +40,38 @@ header h1 { margin: 0; font-size: 1.4rem; }
 }
 .badge.on { color: var(--green); border-color: var(--green); }
 .badge.llm { color: var(--accent); border-color: var(--accent); }
+.badge.danger { color: var(--red); border-color: var(--red); background: #3d1416; }
+
+/* Lista de IPs bloqueadas */
+#blocked .bip {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 0.85rem; padding: 8px 10px; margin-bottom: 6px;
+  border: 1px solid var(--red); border-radius: 6px; background: #2b1416;
+}
+#blocked .bip .ip { font-weight: 700; color: var(--red); font-family: Consolas, monospace; }
+#blocked .bip .os { font-size: 0.72rem; color: var(--muted); }
+
+/* Banner de alerta de bloqueo (lado atacante) */
+.block-alert {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(10, 0, 0, 0.92);
+  display: flex; align-items: center; justify-content: center;
+}
+.block-alert.hidden { display: none; }
+.block-alert-box {
+  text-align: center; padding: 48px 56px;
+  border: 3px solid var(--red); border-radius: 16px; background: #1a0d0f;
+  box-shadow: 0 0 60px rgba(248, 81, 73, 0.5);
+  animation: pulse 1.2s infinite;
+}
+.block-alert-box h2 { color: var(--red); font-size: 1.8rem; margin: 10px 0; letter-spacing: 1px; }
+.block-alert-box p { color: var(--text); margin: 6px 0; }
+.block-sub { color: var(--muted) !important; font-size: 0.9rem; }
+.block-icon { font-size: 4rem; }
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 40px rgba(248, 81, 73, 0.4); }
+  50% { box-shadow: 0 0 80px rgba(248, 81, 73, 0.8); }
+}
 
 main { padding: 22px 28px; max-width: 1280px; margin: 0 auto; }
 
